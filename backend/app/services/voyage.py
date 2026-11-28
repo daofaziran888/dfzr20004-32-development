@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.services.base import BaseModuleService
+from app.services.weather_reschedule import parse_moment
 from app.store import store
 
 
@@ -18,6 +19,39 @@ class VoyageService(BaseModuleService):
     NEGATIVE_ACTIONS = []
 
     REF_FIELDS = ["vessel_id", "route_id"]
+
+    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+        if action == "排定航次":
+            # 受理排定航次前，先校验当前的气象改期交班回执
+            problem = self.check_reschedule_receipts(entry_id)
+            if problem is not None:
+                return None, problem
+        return super().run_action(entry_id, action)
+
+    def check_reschedule_receipts(self, voyage_id: int) -> str | None:
+        """校验当前改期回执：有待办回执须先接班确认；计划开航不得早于已确认的承诺发船时刻。"""
+        receipts = [
+            row for row in store.rows("weather_reschedule")
+            if row.get("voyage_id") == voyage_id and row.get("status") not in ("已撤回", "已办结")
+        ]
+        pending = [row for row in receipts if row.get("status") == "待办"]
+        if pending:
+            ids = "、".join(f"#{row.get('id')}" for row in pending)
+            return f"航次存在待办气象改期回执（{ids}），须接班调度确认改期后再排定航次"
+        voyage = store.find(self.MODULE, voyage_id)
+        plan = parse_moment((voyage or {}).get("计划开航"))
+        for row in receipts:
+            if row.get("status") != "已确认":
+                continue
+            promised_text = str(row.get("承诺发船时刻", ""))
+            promised = parse_moment(promised_text)
+            if plan is not None and promised is not None and plan < promised:
+                return (
+                    f"计划开航{voyage.get('计划开航')}早于改期回执#{row.get('id')}"
+                    f"承诺发船时刻{promised_text}，请调整计划开航后再排定航次"
+                )
+        return None
+
 
     def get_lock_bookings(self, voyage_id: int) -> list[dict[str, Any]]:
         """获取该航次的过闸排班。"""

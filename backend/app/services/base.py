@@ -69,6 +69,10 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
+    def describe_create_errors(self, errors: list[str]) -> str:
+        """把登记失败的原因拼成可读提示，模块可覆盖以给出业务化说明。"""
+        return f"缺少必填字段：{'、'.join(errors)}"
+
     def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
         if entry is None:

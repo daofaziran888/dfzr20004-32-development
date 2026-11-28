@@ -135,6 +135,7 @@ const refFieldMap: Record<string, string[]> = {
   port_berth: ['vessel_id', 'voyage_id'],
   water_gauge: ['route_id'],
   weather_alert: ['route_id'],
+  weather_reschedule: ['alert_id', 'voyage_id'],
   cargo_damage: ['voyage_id', 'cargo_manifest_id'],
   maintenance: ['vessel_id'],
   toll_fee: ['voyage_id', 'vessel_id'],
@@ -146,6 +147,8 @@ const refFieldMap: Record<string, string[]> = {
 const refFields = computed(() => refFieldMap[meta.key] ?? [])
 
 // Pipeline 面板
+const pipelineData = ref<unknown>(null)
+const showPipeline = ref(false)
 const pipelineLabels: Record<string, { label: string; path: string }> = {
   voyage: { label: '航次全程跟踪', path: '/api/pipeline/voyage/' },
   vessel: { label: '船舶运营全景', path: '/api/pipeline/vessel/' },
